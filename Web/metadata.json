@@ -1,0 +1,6 @@
+{
+  "name": "CodeForge",
+  "description": "Multi-language programming academy with interactive coding challenges, job-level skill tracks, AI bug diagnostics, weekly coding duels, offline study mode, and community forum.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account Profile",
+      "description": "Registered student profile and CodeForge learning progression stored without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "primaryLanguage": {
+          "type": "string",
+          "enum": ["typescript", "python", "rust", "go", "sql", "cpp"]
+        },
+        "targetJobLevel": {
+          "type": "string",
+          "enum": ["Junior", "Mid-Level", "Senior", "Staff"]
+        },
+        "activePlan": {
+          "type": "string",
+          "enum": ["starter", "pro", "team"]
+        },
+        "xp": {
+          "type": "number"
+        },
+        "elo": {
+          "type": "number"
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "signupCompleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "role",
+        "primaryLanguage",
+        "targetJobLevel",
+        "activePlan",
+        "xp",
+        "elo",
+        "streakDays",
+        "signupCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "User Private Contact Info",
+      "description": "Strictly owner-only PII subcollection document storing user email, phone number, and timezone.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "pattern": "^[0-9+()\\-\\s]{7,24}$"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "phone", "timezone", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Registered CodeForge student profiles and synced ELO/XP stats (owner read/write only, no PII)."
+    },
+    "/users/{userId}/private/{infoId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateInfo"
+      },
+      "description": "Isolated PII document (infoId == 'info') storing account email, phone, and timezone strictly for owner access."
+    }
+  }
+}

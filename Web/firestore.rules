@@ -1,0 +1,161 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Entity Validation Helpers (Synchronized with firebase-blueprint.json) ---
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'role',
+        'primaryLanguage',
+        'targetJobLevel',
+        'activePlan',
+        'xp',
+        'elo',
+        'streakDays',
+        'signupCompleted',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'role',
+        'primaryLanguage',
+        'targetJobLevel',
+        'activePlan',
+        'xp',
+        'elo',
+        'streakDays',
+        'signupCompleted',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == request.auth.uid &&
+      data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+      data.role is string && data.role.size() >= 2 && data.role.size() <= 80 &&
+      data.primaryLanguage in ['typescript', 'python', 'rust', 'go', 'sql', 'cpp'] &&
+      data.targetJobLevel in ['Junior', 'Mid-Level', 'Senior', 'Staff'] &&
+      data.activePlan in ['starter', 'pro', 'team'] &&
+      data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+      data.elo is int && data.elo >= 1000 && data.elo <= 50000 &&
+      data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+      data.signupCompleted is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll([
+        'uid',
+        'email',
+        'phone',
+        'timezone',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'email',
+        'phone',
+        'timezone',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == request.auth.uid &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+      data.phone.matches('^[0-9+()\\-\\s]{7,24}$') &&
+      data.timezone is string && data.timezone.size() >= 2 && data.timezone.size() <= 60 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'role',
+          'primaryLanguage',
+          'targetJobLevel',
+          'activePlan',
+          'xp',
+          'elo',
+          'streakDays',
+          'signupCompleted',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // Isolated PII Subcollection (email, phone, timezone)
+      match /private/{infoId} {
+        allow get: if isValidId(userId) && isOwner(userId) && infoId == 'info';
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          isOwner(userId) &&
+          infoId == 'info' &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) &&
+          isOwner(userId) &&
+          infoId == 'info' &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email',
+            'phone',
+            'timezone',
+            'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if false;
+      }
+    }
+  }
+}
